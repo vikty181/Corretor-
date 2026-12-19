@@ -897,9 +897,7 @@ canvas{
 
     <div class="icon">⚙️</div>
 
-    <strong>Personalizado</strong>
-
-    <small>
+    <strong>Personalizado</strong><small>
         Configure seu próprio simulado
     </small>
 
@@ -1160,6 +1158,9 @@ canvas{
 
 </div>
 
+<div class="btns" style="margin:10px 0 14px">
+    <button type="button" id="desmarcarTodasAreas">Desmarcar todas as áreas</button>
+</div>
 
 <div class="area-list">
 
@@ -1732,8 +1733,6 @@ A C D N B E..."
     id="resultadoModelo"
 ></p>
 
-<p class="info" id="tempoConclusao"></p>
-
 
 </div>
 
@@ -1797,10 +1796,7 @@ A C D N B E..."
     id="grafico"
     width="1000"
     height="400"
-></canvas>
-
-
-</div>
+></canvas></div>
 
 
 
@@ -2050,10 +2046,6 @@ let tempoRestante=0;
 
 let timerRodando=false;
 
-let inicioSimulado=null;
-
-let tempoConclusaoSegundos=null;
-
 
 
 const $=id=>document.getElementById(id);
@@ -2067,23 +2059,6 @@ const $=id=>document.getElementById(id);
 function modelo(){
 
     return MODELOS[modoAtual];
-
-}
-
-
-function formatarDuracao(segundos){
-
-    if(segundos===null || segundos===undefined || !Number.isFinite(segundos))
-        return "Não registrado";
-
-    const total=Math.max(0,Math.floor(segundos));
-    const horas=Math.floor(total/3600);
-    const minutos=Math.floor((total%3600)/60);
-    const segundosRestantes=total%60;
-
-    return `${String(horas).padStart(2,"0")}:`+
-        `${String(minutos).padStart(2,"0")}:`+
-        `${String(segundosRestantes).padStart(2,"0")}`;
 
 }
 
@@ -2351,6 +2326,14 @@ $("adicionarArea")
 
 });
 
+
+
+const botaoDesmarcarAreas=document.getElementById("desmarcarTodasAreas");
+if(botaoDesmarcarAreas){
+    botaoDesmarcarAreas.addEventListener("click",()=>{
+        document.querySelectorAll(".area-check").forEach(check=>check.checked=false);
+    });
+}
 
 
 /* =========================================================
@@ -2720,8 +2703,7 @@ function renderGabarito(){
 
         $("tabelaGabarito").innerHTML=
             `<div class="empty">
-                Crie um simulado primeiro.
-            </div>`;
+                Crie um simulado primeiro.</div>`;
 
         return;
 
@@ -3236,10 +3218,6 @@ $("gerar")
 
     definirTempo();
 
-    inicioSimulado=Date.now();
-
-    tempoConclusaoSegundos=null;
-
     resultadoAtual=null;
 
     $("resultado")
@@ -3272,23 +3250,6 @@ function corrigir(){
         );
 
         return;
-
-    }
-
-
-    if(tempoConclusaoSegundos===null){
-
-        if(inicioSimulado!==null){
-
-            tempoConclusaoSegundos=Math.floor((Date.now()-inicioSimulado)/1000);
-
-        }
-
-        else if(resultadoAtual && resultadoAtual.tempoConclusaoSegundos!==undefined){
-
-            tempoConclusaoSegundos=resultadoAtual.tempoConclusaoSegundos;
-
-        }
 
     }
 
@@ -3365,8 +3326,6 @@ function corrigir(){
 
         acertosTotais,
 
-        tempoConclusaoSegundos,
-
         total:questoes.length
 
     };
@@ -3427,9 +3386,6 @@ function corrigir(){
         ${questoes.length} questões
         •
         <strong>${acertosTotais} acertos totais</strong>`;
-
-    $("tempoConclusao").innerHTML=
-        `<strong>⏱️ Tempo para concluir:</strong> ${formatarDuracao(tempoConclusaoSegundos)}`;
 
 
     gerarAreas();
@@ -3646,9 +3602,7 @@ function gerarEstimativa(){
 
     if(modoAtual==="enem"){
 
-        html+=`
-
-        <p class="info">
+        html+=`<p class="info">
 
             ⚠️ A nota do ENEM utiliza TRI.
             Esta é apenas uma estimativa de desempenho
@@ -4471,12 +4425,6 @@ $("limpar")
 
     resultadoAtual=null;
 
-    inicioSimulado=null;
-
-    tempoConclusaoSegundos=null;
-
-    $("tempoConclusao").textContent="";
-
     $("gabaritoColar").value="";
 
     $("questoes").innerHTML=
@@ -4514,6 +4462,257 @@ atualizarModelo();
 
 </script>
 
+
+<style>
+/* Recursos adicionais do Corretor+ — preserva o tema original */
+.cp-extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cp-panel{background:#091829;border:1px solid var(--border);border-radius:14px;padding:16px;margin-top:12px}
+.cp-muted{color:var(--muted);font-size:13px;line-height:1.5}
+.cp-table-wrap{overflow-x:auto}
+.cp-table-wrap table{min-width:560px}
+.cp-pill{display:inline-block;border-radius:20px;padding:4px 9px;background:#17314c;font-size:12px;font-weight:700}
+.cp-actions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
+.cp-progress{height:10px;background:#071321;border-radius:20px;overflow:hidden;margin:10px 0}
+.cp-progress>div{height:100%;background:linear-gradient(90deg,var(--blue),var(--green));width:0}
+.cp-topic-input{min-width:150px;width:100%;padding:8px!important;font-size:13px!important}
+.cp-small{font-size:12px;color:var(--muted)}
+.cp-statline{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 0}
+.cp-chart{height:260px;max-height:none}
+.cp-danger{background:#742638}
+@media(max-width:700px){.cp-extra-grid{grid-template-columns:1fr}.cp-chart{height:220px}}
+@media print{.cp-no-print{display:none!important}}
+</style>
+
+<script>
+/* =========================================================
+   CORRETOR+ — HISTÓRICO, EVOLUÇÃO, METAS E ANÁLISE
+   Camada adicional: não substitui as funções originais.
+========================================================= */
+(()=>{
+"use strict";
+const CP_HISTORY_KEY="corretorPlusHistorico";
+const CP_TARGET_KEY="corretorPlusMeta";
+let cpHistory=[];
+let cpTarget=80;
+let cpRunId=null;
+let cpStartedAt=null;
+let cpFocusStarts={};
+let cpObserver=null;
+const cp$=id=>document.getElementById(id);
+const cpSafe=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cpDuration=s=>{s=Math.max(0,Math.round(Number(s)||0));const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return h?`${h}h ${String(m).padStart(2,"0")}min`:`${m}min ${String(sec).padStart(2,"0")}s`;};
+function cpResultOf(value){return value&&(value.result||value.resultado||value);}
+function cpPercent(value){
+ const r=cpResultOf(value);if(!r||typeof r!=="object")return 0;
+ const total=Number(r.total??r.totalQuestoes??r.quantidade??(Array.isArray(value?.questions)?value.questions.length:0));
+ if(!Number.isFinite(total)||total<=0)return 0;
+ let hits=r.acertosTotais;
+ if(hits===undefined||hits===null)hits=Number(r.acertos??r.correct??0)+Number(r.nulas??r.nulls??0);
+ hits=Number(hits);
+ if(!Number.isFinite(hits))return 0;
+ return Math.max(0,Math.min(100,hits/total*100));
+}
+function cpNormalizeRecord(record){
+ if(!record||typeof record!=="object")return null;
+ const result=cpResultOf(record);if(!result||typeof result!=="object")return null;
+ const questions=Array.isArray(record.questions)?record.questions:(Array.isArray(record.questoes)?record.questoes:[]);
+ const total=Number(result.total??result.totalQuestoes??questions.length);
+ const normalized={...result,total:Number.isFinite(total)&&total>0?total:questions.length};
+ if(normalized.acertosTotais===undefined||normalized.acertosTotais===null)normalized.acertosTotais=Number(normalized.acertos||0)+Number(normalized.nulas||0);
+ return {...record,id:record.id||("hist-"+Date.now()+"-"+Math.random().toString(16).slice(2)),result:normalized,questions};
+}
+function cpLoad(){try{const h=JSON.parse(localStorage.getItem(CP_HISTORY_KEY)||"[]");cpHistory=Array.isArray(h)?h.map(cpNormalizeRecord).filter(Boolean):[];cpPersist();}catch{cpHistory=[];}try{const n=Number(localStorage.getItem(CP_TARGET_KEY));if(n>=1&&n<=100)cpTarget=n;}catch{}}
+function cpPersist(){try{localStorage.setItem(CP_HISTORY_KEY,JSON.stringify(cpHistory.slice(0,100)));}catch(e){console.warn("Não foi possível salvar o histórico:",e);}}
+function cpSetTarget(){const n=Number(cp$("cpTargetInput").value);if(!Number.isFinite(n)||n<1||n>100){alert("Digite uma meta entre 1% e 100%.");return;}cpTarget=n;localStorage.setItem(CP_TARGET_KEY,String(cpTarget));cpRender();}
+function cpInject(){
+ const host=document.querySelector(".container");if(!host||cp$("cpDashboard"))return;
+ const section=document.createElement("section");section.id="cpDashboard";section.className="card";
+ section.innerHTML=`
+ <h2>📈 Acompanhamento de desempenho</h2>
+ <p class="cp-muted">Os resultados corrigidos ficam salvos automaticamente neste navegador. O histórico é independente do botão “Limpar tudo”.</p>
+ <div class="cp-extra-grid">
+  <div class="cp-panel">
+   <h3>🎯 Meta de acertos</h3>
+   <div class="cp-statline"><label for="cpTargetInput">Meta de aproveitamento</label><strong id="cpTargetLabel">80%</strong></div>
+   <div class="cp-actions cp-no-print"><input id="cpTargetInput" type="number" min="1" max="100" step="1" value="80" style="max-width:120px"><button id="cpSaveTarget" class="primary">Salvar meta</button></div>
+   <div class="cp-progress"><div id="cpTargetBar"></div></div>
+   <div id="cpTargetStatus" class="cp-muted">Faça e corrija um simulado para acompanhar sua meta.</div>
+  </div>
+  <div class="cp-panel">
+   <h3>📊 Resumo do histórico</h3>
+   <div class="cp-statline"><span class="cp-muted">Simulados registrados</span><strong id="cpHistoryCount">0</strong></div>
+   <div class="cp-statline"><span class="cp-muted">Último aproveitamento</span><strong id="cpLastScore">—</strong></div>
+   <div class="cp-statline"><span class="cp-muted">Média dos simulados</span><strong id="cpAverage">—</strong></div>
+   <div class="cp-statline"><span class="cp-muted">Melhor resultado</span><strong id="cpBest">—</strong></div>
+  </div>
+ </div>
+ <div class="cp-panel">
+  <h3>📈 Evolução dos acertos</h3>
+  <p class="cp-muted">Aproveitamento percentual dos simulados corrigidos, em ordem cronológica.</p>
+  <canvas id="cpEvolution" class="cp-chart" width="1000" height="300"></canvas>
+ </div>
+ <div class="cp-panel">
+  <h3>📚 Desempenho por matéria e assunto</h3>
+  <p class="cp-muted">Preencha o campo “Assunto” ao lado de cada questão antes de corrigir para identificar os conteúdos em que precisa melhorar.</p>
+  <div id="cpTopicAnalysis" class="cp-table-wrap"></div>
+ </div>
+ <div class="cp-panel">
+  <h3>🗂️ Histórico de simulados</h3>
+  <div class="cp-actions cp-no-print">
+   <button id="cpExportHistory">⬇ Exportar histórico (JSON)</button>
+   <button id="cpExportHistoryPDF" class="purple">📄 Exportar histórico (PDF)</button>
+   <button id="cpImportHistory">⬆ Importar histórico (JSON/PDF)</button>
+   <button id="cpClearHistory" class="cp-danger">Apagar histórico</button>
+   <input id="cpHistoryFile" type="file" accept=".json,.pdf,application/json,application/pdf" class="hidden">
+  </div>
+  <div id="cpHistoryList" class="cp-table-wrap"></div>
+ </div>
+ <div class="cp-panel">
+  <h3>⚖️ Comparar simulados</h3>
+  <div class="cp-extra-grid cp-no-print">
+   <div class="field"><label for="cpCompareA">Primeiro simulado</label><select id="cpCompareA"></select></div>
+   <div class="field"><label for="cpCompareB">Segundo simulado</label><select id="cpCompareB"></select></div>
+  </div>
+  <div id="cpComparison" style="margin-top:12px" class="cp-table-wrap"><div class="empty">Registre pelo menos dois simulados para compará-los.</div></div>
+ </div>
+ </section>`;
+ host.appendChild(section);
+ cp$("cpSaveTarget").addEventListener("click",cpSetTarget);
+ cp$("cpTargetInput").addEventListener("keydown",e=>{if(e.key==="Enter")cpSetTarget();});
+ cp$("cpCompareA").addEventListener("change",cpRenderComparison);
+ cp$("cpCompareB").addEventListener("change",cpRenderComparison);
+ cp$("cpClearHistory").addEventListener("click",()=>{if(!confirm("Apagar todos os simulados do histórico? Essa ação não apaga o simulado atual."))return;cpHistory=[];cpPersist();cpRender();});
+ cp$("cpExportHistory").addEventListener("click",cpExportHistory);
+ cp$("cpExportHistoryPDF").addEventListener("click",cpExportHistoryPDF);
+ cp$("cpImportHistory").addEventListener("click",()=>cp$("cpHistoryFile").click());
+ cp$("cpHistoryFile").addEventListener("change",cpImportHistory);
+ cp$("cpHistoryList").addEventListener("click",e=>{const btn=e.target.closest("[data-cp-delete]");if(btn)cpDeleteHistory(btn.dataset.cpDelete);});
+}
+function cpAttachQuestionFields(){
+ const root=cp$("questoes");if(!root)return;
+ const table=root.querySelector("table");if(!table)return;
+ const head=table.querySelector("thead tr");if(head&&!head.querySelector(".cp-topic-head")){const th=document.createElement("th");th.className="cp-topic-head";th.textContent="Assunto (opcional)";head.appendChild(th);}
+ const rows=table.querySelectorAll("tbody tr");
+ rows.forEach(row=>{
+  const answer=row.querySelector(".answer-input");if(!answer)return;
+  const q=questoes.find(x=>String(x.numero)===String(answer.dataset.q));if(!q)return;
+  if(q.assunto===undefined)q.assunto="";if(q.tempoSegundos===undefined)q.tempoSegundos=0;
+  let cell=row.querySelector(".cp-topic-cell");
+  if(!cell){cell=document.createElement("td");cell.className="cp-topic-cell";row.appendChild(cell);}
+  if(!cell.querySelector("input")){const input=document.createElement("input");input.className="cp-topic-input";input.type="text";input.maxLength=80;input.placeholder="Ex.: Função logarítmica";input.value=q.assunto||"";input.dataset.topicQ=q.numero;cell.appendChild(input);}
+ });
+}
+function cpFlushQuestionTimer(num){const started=cpFocusStarts[num];if(!started)return;const q=questoes.find(x=>String(x.numero)===String(num));if(q)q.tempoSegundos=(Number(q.tempoSegundos)||0)+(Date.now()-started)/1000;delete cpFocusStarts[num];}
+function cpFlushAll(){Object.keys(cpFocusStarts).forEach(cpFlushQuestionTimer);}
+function cpStartRun(){cpFlushAll();cpRunId=(crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);cpStartedAt=Date.now();}
+function cpSaveCurrent(){
+ if(!Array.isArray(questoes)||!questoes.length||!resultadoAtual)return;
+ cpFlushAll();
+ const record={id:cpRunId||(String(Date.now())+Math.random().toString(16).slice(2)),date:new Date().toISOString(),mode:modoAtual,day:diaAtual,result:{...resultadoAtual},durationSeconds:cpStartedAt?Math.round((Date.now()-cpStartedAt)/1000):null,questions:questoes.map(q=>({...q}))};
+ const index=cpHistory.findIndex(x=>x.id===record.id);
+ if(index>=0)cpHistory[index]=record;else cpHistory.unshift(record);
+ cpHistory=cpHistory.slice(0,100);cpRunId=record.id;cpPersist();cpRender();
+}
+function cpModeName(mode){return ({personalizado:"Personalizado",enem:"ENEM",ssa1:"SSA 1",ssa2:"SSA 2",ssa3:"SSA 3"})[mode]||mode||"Simulado";}
+function cpRender(){
+ if(!cp$("cpDashboard"))return;
+ const latest=cpHistory[0];const avg=cpHistory.length?cpHistory.reduce((s,x)=>s+cpPercent(x.result),0)/cpHistory.length:0;const best=cpHistory.length?Math.max(...cpHistory.map(x=>cpPercent(x.result))):0;
+ cp$("cpTargetInput").value=cpTarget;cp$("cpTargetLabel").textContent=cpTarget+"%";cp$("cpHistoryCount").textContent=cpHistory.length;cp$("cpLastScore").textContent=latest?cpPercent(latest.result).toFixed(1)+"%":"—";cp$("cpAverage").textContent=cpHistory.length?avg.toFixed(1)+"%":"—";cp$("cpBest").textContent=cpHistory.length?best.toFixed(1)+"%":"—";
+ const current=latest?cpPercent(latest.result):0;cp$("cpTargetBar").style.width=Math.min(100,current/cpTarget*100)+"%";cp$("cpTargetStatus").textContent=latest?(current>=cpTarget?`Meta atingida no último simulado: ${current.toFixed(1)}%.`:`Último resultado: ${current.toFixed(1)}%. Faltam ${(cpTarget-current).toFixed(1)} pontos percentuais para a meta.`):"Faça e corrija um simulado para acompanhar sua meta.";
+ cpDrawEvolution();cpRenderTopics();cpRenderHistory();cpRenderCompareOptions();cpRenderComparison();
+}
+function cpDrawEvolution(){
+ const c=cp$("cpEvolution");if(!c)return;const ctx=c.getContext("2d"),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.fillStyle="#081626";ctx.fillRect(0,0,w,h);
+ if(!cpHistory.length){ctx.fillStyle="#91a7bd";ctx.font="18px Arial";ctx.textAlign="center";ctx.fillText("Seu gráfico aparecerá após o primeiro simulado",w/2,h/2);return;}
+ const arr=[...cpHistory].reverse(),left=55,right=25,top=25,bottom=55,gw=w-left-right,gh=h-top-bottom;
+ ctx.strokeStyle="#29435d";ctx.lineWidth=1;ctx.font="13px Arial";ctx.fillStyle="#91a7bd";ctx.textAlign="right";
+ [0,25,50,75,100].forEach(v=>{const y=top+gh-(v/100)*gh;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText(v+"%",left-10,y+4);});
+ const pts=arr.map((r,i)=>({x:arr.length===1?left+gw/2:left+i*gw/(arr.length-1),y:top+gh-cpPercent(r)/100*gh,r}));
+ ctx.strokeStyle="#22b8ff";ctx.lineWidth=4;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+ pts.forEach((p,i)=>{ctx.fillStyle="#25d695";ctx.beginPath();ctx.arc(p.x,p.y,6,0,Math.PI*2);ctx.fill();ctx.fillStyle="#edf6ff";ctx.font="12px Arial";ctx.textAlign="center";ctx.fillText(cpPercent(p.r).toFixed(0)+"%",p.x,p.y-12);ctx.fillStyle="#91a7bd";const d=new Date(p.r.date);ctx.fillText(String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0"),p.x,h-22);});
+}
+function cpRenderTopics(){
+ const host=cp$("cpTopicAnalysis");if(!host)return;const all=cpHistory.flatMap(r=>(r.questions||[]).map(q=>({...q,simulado:r.date})));
+ if(!all.length){host.innerHTML='<div class="empty">Ainda não há questões no histórico.</div>';return;}
+ const groups={};all.forEach(q=>{const area=q.area||"Sem área";const topic=(q.assunto||"").trim();const key=topic?area+" — "+topic:area+" (sem assunto informado)";if(!groups[key])groups[key]={total:0,correct:0,wrong:0,nulls:0};groups[key].total++;if(q.status==="acerto")groups[key].correct++;else if(q.status==="nula")groups[key].nulls++;else groups[key].wrong++;});
+ const rows=Object.entries(groups).sort((a,b)=>(a[1].correct/a[1].total)-(b[1].correct/b[1].total));
+ host.innerHTML='<table><thead><tr><th>Matéria / assunto</th><th>Questões</th><th>Acertos</th><th>Erros</th><th>Nulas</th><th>Aproveitamento*</th></tr></thead><tbody>'+rows.map(([name,d])=>`<tr><td>${cpSafe(name)}</td><td>${d.total}</td><td class="correct">${d.correct}</td><td class="wrong">${d.wrong}</td><td class="null">${d.nulls}</td><td>${(100*(d.correct+d.nulls)/d.total).toFixed(1)}%</td></tr>`).join("")+'</tbody></table><p class="cp-small">* Nulas são contabilizadas como acertos totais, seguindo o critério do Corretor+.</p>';
+}
+function cpRenderHistory(){
+ const host=cp$("cpHistoryList");if(!host)return;if(!cpHistory.length){host.innerHTML='<div class="empty">Nenhum simulado registrado ainda.</div>';return;}
+ host.innerHTML='<table><thead><tr><th>Data</th><th>Modelo</th><th>Acertos totais</th><th>Erros</th><th>Aproveitamento</th><th>Duração</th><th class="cp-no-print">Ação</th></tr></thead><tbody>'+cpHistory.map(r=>{const d=new Date(r.date);return `<tr><td>${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</td><td>${cpSafe(cpModeName(r.mode))} ${r.day&&r.day!=="completo"?"· Dia "+cpSafe(r.day):""}</td><td>${r.result.acertosTotais??(r.result.acertos+r.result.nulas)}/${r.result.total}</td><td>${r.result.erros}</td><td><strong>${cpPercent(r.result).toFixed(1)}%</strong></td><td>${r.durationSeconds==null?"—":cpDuration(r.durationSeconds)}</td><td class="cp-no-print"><button type="button" class="cp-danger" data-cp-delete="${cpSafe(r.id)}" style="padding:7px 10px;font-size:12px">Apagar</button></td></tr>`;}).join("")+'</tbody></table><p class="cp-small">O histórico mantém os 100 simulados mais recentes. Você pode apagar cada registro individualmente.</p>';
+}
+function cpDeleteHistory(id){
+ const record=cpHistory.find(r=>String(r.id)===String(id));if(!record)return;
+ if(!confirm("Apagar somente este simulado do histórico? Esta ação não pode ser desfeita."))return;
+ cpHistory=cpHistory.filter(r=>String(r.id)!==String(id));
+ if(cpRunId&&String(cpRunId)===String(id))cpRunId=null;
+ cpPersist();cpRender();
+}
+function cpRenderCompareOptions(){
+ const a=cp$("cpCompareA"),b=cp$("cpCompareB");if(!a||!b)return;const oldA=a.value,oldB=b.value;const opts=cpHistory.map(r=>{const d=new Date(r.date);return `<option value="${cpSafe(r.id)}">${d.toLocaleDateString("pt-BR")} · ${cpSafe(cpModeName(r.mode))} · ${cpPercent(r.result).toFixed(1)}%</option>`;}).join("");a.innerHTML=opts;b.innerHTML=opts;if(cpHistory.some(r=>r.id===oldA))a.value=oldA;if(cpHistory.some(r=>r.id===oldB))b.value=oldB;else if(cpHistory.length>1)b.selectedIndex=1;
+}
+function cpRenderComparison(){
+ const host=cp$("cpComparison");if(!host)return;if(cpHistory.length<2){host.innerHTML='<div class="empty">Registre pelo menos dois simulados para compará-los.</div>';return;}
+ const x=cpHistory.find(r=>r.id===cp$("cpCompareA").value)||cpHistory[0],y=cpHistory.find(r=>r.id===cp$("cpCompareB").value)||cpHistory[1];if(!x||!y||x.id===y.id){host.innerHTML='<div class="empty">Selecione dois simulados diferentes.</div>';return;}
+ const diff=(cpPercent(y.result)-cpPercent(x.result));const delta=n=>n>0?`+${n}`:String(n);
+ host.innerHTML=`<table><thead><tr><th>Indicador</th><th>Simulado A</th><th>Simulado B</th><th>Diferença (B − A)</th></tr></thead><tbody>
+ <tr><td>Aproveitamento</td><td>${cpPercent(x.result).toFixed(1)}%</td><td>${cpPercent(y.result).toFixed(1)}%</td><td class="${diff>=0?"correct":"wrong"}">${delta(diff.toFixed(1))} p.p.</td></tr>
+ <tr><td>Acertos totais</td><td>${x.result.acertosTotais??x.result.acertos+x.result.nulas}</td><td>${y.result.acertosTotais??y.result.acertos+y.result.nulas}</td><td>${delta((y.result.acertosTotais??y.result.acertos+y.result.nulas)-(x.result.acertosTotais??x.result.acertos+x.result.nulas))}</td></tr>
+ <tr><td>Erros</td><td>${x.result.erros}</td><td>${y.result.erros}</td><td>${delta(y.result.erros-x.result.erros)}</td></tr>
+ <tr><td>Duração</td><td>${x.durationSeconds==null?"—":cpDuration(x.durationSeconds)}</td><td>${y.durationSeconds==null?"—":cpDuration(y.durationSeconds)}</td><td>${x.durationSeconds==null||y.durationSeconds==null?"—":cpDuration(y.durationSeconds-x.durationSeconds)}</td></tr>
+ </tbody></table>`;
+}
+function cpHistoryData(){return {app:"Corretor+",version:2,exportedAt:new Date().toISOString(),target:cpTarget,history:cpHistory};}
+function cpDownloadBlob(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function cpExportHistory(){const data=cpHistoryData();const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});cpDownloadBlob(blob,`corretor-plus-historico-${Date.now()}.json`);}
+function cpUtf8ToBase64(value){const bytes=new TextEncoder().encode(value);let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary);}
+function cpExportHistoryPDF(){
+ const data=cpHistoryData();const payload=cpUtf8ToBase64(JSON.stringify(data));
+ const rows=cpHistory.map(r=>{const d=new Date(r.date);return `<tr><td>${cpSafe(d.toLocaleDateString("pt-BR"))} ${cpSafe(d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}))}</td><td>${cpSafe(cpModeName(r.mode))}${r.day&&r.day!=="completo"?" · Dia "+cpSafe(r.day):""}</td><td>${r.result.acertosTotais??(r.result.acertos+r.result.nulas)}/${r.result.total}</td><td>${r.result.erros}</td><td>${cpPercent(r.result).toFixed(1)}%</td><td>${r.durationSeconds==null?"—":cpDuration(r.durationSeconds)}</td></tr>`;}).join("");
+ const popup=window.open("","_blank");if(!popup){alert("O navegador bloqueou a janela do relatório. Permita pop-ups para o Corretor+ e tente novamente.");return;}
+ popup.document.open();popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Histórico Corretor+</title><style>body{font-family:Arial,sans-serif;color:#172334;padding:28px}h1{margin:0 0 6px;color:#087db8}.sub{color:#526579;margin-bottom:22px}.summary{display:flex;gap:24px;flex-wrap:wrap;margin:18px 0}.summary div{padding:12px 16px;background:#eef5fa;border-radius:8px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border-bottom:1px solid #ccd6df;padding:9px;text-align:left;font-size:12px}th{background:#eaf1f6}@media print{body{padding:12mm}.backup{page-break-before:always}}</style></head><body><h1>Corretor+</h1><div class="sub">Relatório do histórico de simulados · Gerado em ${new Date().toLocaleString("pt-BR")}</div><div class="summary"><div><b>Simulados:</b> ${cpHistory.length}</div><div><b>Meta:</b> ${cpTarget}%</div><div><b>Média:</b> ${cpHistory.length?(cpHistory.reduce((s,r)=>s+cpPercent(r.result),0)/cpHistory.length).toFixed(1):"0.0"}%</div><div><b>Melhor:</b> ${cpHistory.length?Math.max(...cpHistory.map(r=>cpPercent(r.result))).toFixed(1):"0.0"}%</div></div><table><thead><tr><th>Data</th><th>Modelo</th><th>Acertos</th><th>Erros</th><th>Aproveitamento</th><th>Duração</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nenhum simulado registrado.</td></tr>'}</tbody></table><p style="font-size:11px;color:#68798a;margin-top:18px">Para restaurar este histórico no Corretor+, importe este PDF pelo botão “Importar histórico”.</p><div class="backup" style="font-size:1px;line-height:1px;color:#fff;overflow-wrap:anywhere;word-break:break-all">CPJSONBEGIN${payload}CPJSONEND</div><script>window.onload=()=>setTimeout(()=>window.print(),400);<\/script></body></html>`);popup.document.close();
+}
+function cpLoadPdfJs(){
+ if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
+ return new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";script.onload=()=>{if(!window.pdfjsLib){reject(new Error("Biblioteca PDF indisponível"));return;}window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";resolve(window.pdfjsLib);};script.onerror=()=>reject(new Error("Não foi possível carregar o leitor de PDF. Verifique sua conexão com a internet."));document.head.appendChild(script);});
+}
+async function cpReadHistoryPdf(file){
+ const pdfjs=await cpLoadPdfJs();const bytes=new Uint8Array(await file.arrayBuffer());const pdf=await pdfjs.getDocument({data:bytes}).promise;let text="";
+ for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){const page=await pdf.getPage(pageNo);const content=await page.getTextContent();text+=content.items.map(item=>item.str||"").join("");}
+ const start=text.indexOf("CPJSONBEGIN"),end=text.indexOf("CPJSONEND",start+11);if(start<0||end<0)throw new Error("Este PDF não contém um backup de histórico do Corretor+. Importe um PDF exportado pelo próprio sistema.");
+ const encoded=text.slice(start+11,end).replace(/\s+/g,"");const binary=atob(encoded);const bytesOut=Uint8Array.from(binary,c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(bytesOut));
+}
+function cpMergeHistoryData(data){
+ if(!data||!Array.isArray(data.history))throw new Error("Formato de histórico inválido.");
+ const valid=data.history.filter(r=>r&&r.id&&r.result&&Array.isArray(r.questions)&&r.date&&Number.isFinite(Number(r.result.total)));
+ if(!valid.length&&data.history.length)throw new Error("Nenhum registro válido foi encontrado no arquivo.");
+ const map=new Map(cpHistory.map(r=>[String(r.id),r]));valid.forEach(r=>map.set(String(r.id),r));
+ cpHistory=[...map.values()].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,100);
+ if(Number(data.target)>=1&&Number(data.target)<=100){cpTarget=Number(data.target);localStorage.setItem(CP_TARGET_KEY,String(cpTarget));}
+ cpPersist();cpRender();return valid.length;
+}
+async function cpImportHistory(e){
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ try{
+  let data;
+  if(file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf")){data=await cpReadHistoryPdf(file);}
+  else{const raw=await file.text();data=JSON.parse(raw);}
+  const count=cpMergeHistoryData(data);alert(`Importação concluída! ${count} registro(s) do arquivo foram adicionados ou atualizados. Os registros existentes foram mantidos.`);
+ }catch(error){alert(error&&error.message?error.message:"Não foi possível importar o histórico. Verifique o arquivo.");}
+ finally{e.target.value="";}
+}
+function cpInit(){
+ cpLoad();cpInject();
+ const root=cp$("questoes");if(root){cpObserver=new MutationObserver(cpAttachQuestionFields);cpObserver.observe(root,{childList:true,subtree:true});root.addEventListener("focusin",e=>{const input=e.target.closest(".answer-input");if(input&&!cpFocusStarts[input.dataset.q])cpFocusStarts[input.dataset.q]=Date.now();});root.addEventListener("focusout",e=>{const input=e.target.closest(".answer-input");if(input)cpFlushQuestionTimer(input.dataset.q);});root.addEventListener("input",e=>{const input=e.target.closest(".cp-topic-input");if(input){const q=questoes.find(x=>String(x.numero)===String(input.dataset.topicQ));if(q)q.assunto=input.value.trimStart();}});cpAttachQuestionFields();}
+ const generate=cp$("gerar");if(generate)generate.addEventListener("click",()=>{cpStartRun();setTimeout(()=>{if(Array.isArray(questoes))questoes.forEach(q=>{q.assunto=q.assunto||"";q.tempoSegundos=Number(q.tempoSegundos)||0;});cpAttachQuestionFields();},0);},true);
+ const correct=cp$("corrigir");if(correct)correct.addEventListener("click",()=>{cpFlushAll();setTimeout(cpSaveCurrent,0);},true);
+ const clear=cp$("limpar");if(clear)clear.addEventListener("click",()=>{cpFlushAll();cpRunId=null;cpStartedAt=null;},true);
+ cpRender();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",cpInit);else cpInit();
+})();
+</script>
 
 </body>
 
