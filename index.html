@@ -9,6 +9,101 @@
 
 <title>Corretor+</title>
 
+<!-- CORRETORPLUS_APPINVENTOR_STORAGE_BRIDGE -->
+<script>
+(function () {
+  "use strict";
+  const managedKeys = new Set([
+    "corretorPlusEstado",
+    "corretorPlusHistorico",
+    "corretorPlusMeta"
+  ]);
+  const storage = window.localStorage;
+  const originalGet = Storage.prototype.getItem;
+  const originalSet = Storage.prototype.setItem;
+  const originalRemove = Storage.prototype.removeItem;
+  const originalClear = Storage.prototype.clear;
+
+  // Fora do MIT App Inventor, o Corretor+ continua usando o localStorage normal.
+  if (!window.AppInventor ||
+      typeof window.AppInventor.getWebViewString !== "function" ||
+      typeof window.AppInventor.setWebViewString !== "function") {
+    return;
+  }
+
+  let appData = {};
+  try {
+    const initial = window.AppInventor.getWebViewString();
+    const parsed = JSON.parse(initial || "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      appData = parsed;
+    }
+  } catch (error) {
+    console.warn("Não foi possível ler o armazenamento inicial do aplicativo.", error);
+  }
+
+  function persistToApp() {
+    try {
+      window.AppInventor.setWebViewString(JSON.stringify(appData));
+    } catch (error) {
+      console.warn("Não foi possível enviar os dados ao TinyDB.", error);
+    }
+  }
+
+  // Migra dados que eventualmente já existiam no armazenamento do WebViewer.
+  let migratedOldWebViewData = false;
+  managedKeys.forEach(key => {
+    if (!Object.prototype.hasOwnProperty.call(appData, key)) {
+      try {
+        const oldValue = originalGet.call(storage, key);
+        if (oldValue !== null) {
+          appData[key] = oldValue;
+          migratedOldWebViewData = true;
+        }
+      } catch (error) {}
+    }
+  });
+  if (migratedOldWebViewData) persistToApp();
+
+  Storage.prototype.getItem = function (key) {
+    key = String(key);
+    if (managedKeys.has(key)) {
+      return Object.prototype.hasOwnProperty.call(appData, key)
+        ? String(appData[key]) : null;
+    }
+    return originalGet.call(this, key);
+  };
+
+  Storage.prototype.setItem = function (key, value) {
+    key = String(key);
+    if (managedKeys.has(key)) {
+      appData[key] = String(value);
+      persistToApp();
+      return;
+    }
+    return originalSet.call(this, key, value);
+  };
+
+  Storage.prototype.removeItem = function (key) {
+    key = String(key);
+    if (managedKeys.has(key)) {
+      delete appData[key];
+      persistToApp();
+      return;
+    }
+    return originalRemove.call(this, key);
+  };
+
+  Storage.prototype.clear = function () {
+    managedKeys.forEach(key => delete appData[key]);
+    persistToApp();
+    return originalClear.call(this);
+  };
+
+  window.__CORRETORPLUS_TINYDB__ = true;
+})();
+</script>
+
 <style>
 
 /* =========================================================
