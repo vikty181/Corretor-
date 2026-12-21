@@ -16,7 +16,8 @@
   const managedKeys = new Set([
     "corretorPlusEstado",
     "corretorPlusHistorico",
-    "corretorPlusMeta"
+    "corretorPlusMeta",
+    "corretorPlusTimer"
   ]);
   const storage = window.localStorage;
   const originalGet = Storage.prototype.getItem;
@@ -2538,7 +2539,10 @@ function configurarQuestoes(){
 
                     gabarito:"",
 
-                    status:""
+                    status:"",
+                    chutada:false,
+                    assunto:"",
+                    tempoSegundos:0
 
                 });
 
@@ -2599,7 +2603,10 @@ function configurarQuestoes(){
 
                     gabarito:"",
 
-                    status:""
+                    status:"",
+                    chutada:false,
+                    assunto:"",
+                    tempoSegundos:0
 
                 });
 
@@ -3114,114 +3121,57 @@ function obterTempoOficial(){
 
 
 
+const CP_TIMER_STORAGE_KEY="corretorPlusTimer";
+let cpCountdownDeadline=null;
+let cpCountdownMode="";
+let cpCountdownAlerted=false;
+let cpCountdownLastPersisted=-1;
+function cpCountdownPersist(){try{let saved={};try{saved=JSON.parse(localStorage.getItem(CP_TIMER_STORAGE_KEY)||"{}");}catch{}saved.countdown={remaining:tempoRestante,deadline:timerRodando?cpCountdownDeadline:null,running:timerRodando,mode:cpCountdownMode};localStorage.setItem(CP_TIMER_STORAGE_KEY,JSON.stringify(saved));}catch(e){console.warn("Não foi possível persistir o cronômetro.",e);}}
+function cpCountdownLoad(){try{const saved=JSON.parse(localStorage.getItem(CP_TIMER_STORAGE_KEY)||"{}").countdown;if(!saved)return false;cpCountdownMode=saved.mode||"";if(saved.running&&Number(saved.deadline)>0){cpCountdownDeadline=Number(saved.deadline);tempoRestante=Math.max(0,Math.ceil((cpCountdownDeadline-Date.now())/1000));timerRodando=true;timerInterval=setInterval(cpCountdownTick,250);if(tempoRestante<=0)cpCountdownTick();return true;}if(Number.isFinite(Number(saved.remaining))){tempoRestante=Math.max(0,Number(saved.remaining));return true;}}catch(e){console.warn("Não foi possível recuperar o cronômetro.",e);}return false;}
+function cpCountdownTick(){if(!timerRodando||!cpCountdownDeadline)return;tempoRestante=Math.max(0,Math.ceil((cpCountdownDeadline-Date.now())/1000));atualizarTimer();if(tempoRestante!==cpCountdownLastPersisted){cpCountdownLastPersisted=tempoRestante;cpCountdownPersist();}if(tempoRestante<=0){clearInterval(timerInterval);timerInterval=null;timerRodando=false;cpCountdownDeadline=null;cpCountdownPersist();if(!cpCountdownAlerted){cpCountdownAlerted=true;alert("⏰ Tempo encerrado!");}}}
+
 function definirTempo(){
-
-    const modo=
-        $("tempoModo").value;
-
-
+    const modo=$("tempoModo").value;
     if(modo==="none"){
-
-        $("timerCard")
-        .classList
-        .add("hidden");
-
+        $("timerCard").classList.add("hidden");
         pausarTimer();
-
+        tempoRestante=0;
+        cpCountdownMode="none";
+        cpCountdownPersist();
         return;
-
     }
-
-
-    $("timerCard")
-    .classList
-    .remove("hidden");
-
-
-    if(modo==="custom"){
-
-        tempoRestante=
-            Number(
-                $("tempoCustom").value
-            )*60;
-
-    }
-
-
-    else{
-
-        tempoRestante=
-            obterTempoOficial()*60;
-
-    }
-
-
-    const minutos=
-        Math.floor(
-            tempoRestante/60
-        );
-
-
-    $("timerInfo").textContent=
-        `Tempo configurado: ${minutos} minutos`;
-
+    $("timerCard").classList.remove("hidden");
+    cpCountdownMode=modo;
+    tempoRestante=modo==="custom"?Number($("tempoCustom").value)*60:obterTempoOficial()*60;
+    cpCountdownAlerted=false;
+    cpCountdownDeadline=null;
+    const minutos=Math.floor(tempoRestante/60);
+    $("timerInfo").textContent=`Tempo configurado: ${minutos} minutos`;
     atualizarTimer();
-
+    cpCountdownPersist();
 }
-
-
 
 function iniciarTimer(){
-
-    if(timerRodando)
-        return;
-
+    if(timerRodando)return;
+    if(tempoRestante<=0){if(cpCountdownMode===""||cpCountdownMode==="none")definirTempo();if(tempoRestante<=0)return;}
     timerRodando=true;
-
-
-    timerInterval=
-        setInterval(()=>{
-
-            if(tempoRestante<=0){
-
-                clearInterval(
-                    timerInterval
-                );
-
-                timerRodando=false;
-
-                atualizarTimer();
-
-                alert(
-                    "⏰ Tempo encerrado!"
-                );
-
-                return;
-
-            }
-
-
-            tempoRestante--;
-
-            atualizarTimer();
-
-        },1000);
-
+    cpCountdownDeadline=Date.now()+tempoRestante*1000;
+    cpCountdownAlerted=false;
+    cpCountdownLastPersisted=-1;
+    if(timerInterval)clearInterval(timerInterval);
+    timerInterval=setInterval(cpCountdownTick,250);
+    cpCountdownPersist();
 }
-
-
 
 function pausarTimer(){
-
+    if(timerRodando&&cpCountdownDeadline)tempoRestante=Math.max(0,Math.ceil((cpCountdownDeadline-Date.now())/1000));
     timerRodando=false;
-
-    clearInterval(
-        timerInterval
-    );
-
+    cpCountdownDeadline=null;
+    clearInterval(timerInterval);
+    timerInterval=null;
+    atualizarTimer();
+    cpCountdownPersist();
 }
-
-
 
 function atualizarTimer(){
 
@@ -3411,6 +3361,10 @@ function corrigir(){
         acertos+nulas;
 
 
+    const chutadas=questoes.filter(q=>q.chutada).length;
+    const chutesAcertos=questoes.filter(q=>q.chutada&&(q.status==="acerto"||q.status==="nula")).length;
+    const chutesErros=chutadas-chutesAcertos;
+
     resultadoAtual={
 
         acertos,
@@ -3421,7 +3375,10 @@ function corrigir(){
 
         acertosTotais,
 
-        total:questoes.length
+        total:questoes.length,
+        chutadas,
+        chutesAcertos,
+        chutesErros
 
     };
 
@@ -4555,6 +4512,15 @@ $("tempoCustomField")
 
 atualizarModelo();
 
+// Recupera o cronômetro por timestamp, sem acumular atrasos de setInterval.
+if(cpCountdownLoad()){
+    if(cpCountdownMode!=="none")$("timerCard").classList.remove("hidden");
+    if(cpCountdownMode==="custom"){$("tempoModo").value="custom";$("tempoCustomField").style.display="flex";}
+    else if(cpCountdownMode)$("tempoModo").value=cpCountdownMode;
+    $("timerInfo").textContent="Cronômetro recuperado automaticamente.";
+    atualizarTimer();
+}
+
 </script>
 
 
@@ -4574,6 +4540,15 @@ atualizarModelo();
 .cp-statline{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 0}
 .cp-chart{height:260px;max-height:none}
 .cp-danger{background:#742638}
+.cp-chute-btn{padding:7px 10px!important;font-size:12px!important;background:#26384d!important;border:1px solid #53677d!important;white-space:nowrap}
+.cp-chute-btn.is-marked{background:#75531a!important;border-color:#e7b84f!important;color:#fff2c2!important}
+.cp-pdf-review{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.cp-pdf-review.hidden{display:none}
+.cp-pdf-review-card{width:min(720px,100%);max-height:92vh;overflow:auto;background:#0d1b2e;border:1px solid var(--border);border-radius:16px;padding:20px;box-shadow:0 20px 70px #0009}
+.cp-pdf-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.cp-pdf-fields label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:13px}
+.cp-pdf-fields input,.cp-pdf-fields select{width:100%;min-width:0;padding:10px;border:1px solid var(--border);border-radius:8px;background:#071321;color:var(--text)}
+@media(max-width:560px){.cp-pdf-fields{grid-template-columns:1fr}}
 @media(max-width:700px){.cp-extra-grid{grid-template-columns:1fr}.cp-chart{height:220px}}
 @media print{.cp-no-print{display:none!important}}
 </style>
@@ -4587,15 +4562,19 @@ atualizarModelo();
 "use strict";
 const CP_HISTORY_KEY="corretorPlusHistorico";
 const CP_TARGET_KEY="corretorPlusMeta";
+const CP_TIMER_KEY="corretorPlusTimer";
 let cpHistory=[];
 let cpTarget=80;
 let cpRunId=null;
 let cpStartedAt=null;
+let cpRunElapsedMs=0;
+let cpRunPaused=true;
 let cpFocusStarts={};
 let cpObserver=null;
 const cp$=id=>document.getElementById(id);
 const cpSafe=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cpDuration=s=>{s=Math.max(0,Math.round(Number(s)||0));const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return h?`${h}h ${String(m).padStart(2,"0")}min`:`${m}min ${String(sec).padStart(2,"0")}s`;};
+const cpClock=s=>{s=Math.max(0,Math.floor(Number(s)||0));return `${String(Math.floor(s/3600)).padStart(2,"0")}:${String(Math.floor(s%3600/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;};
 function cpResultOf(value){return value&&(value.result||value.resultado||value);}
 function cpPercent(value){
  const r=cpResultOf(value);if(!r||typeof r!=="object")return 0;
@@ -4621,6 +4600,7 @@ function cpPersist(){try{localStorage.setItem(CP_HISTORY_KEY,JSON.stringify(cpHi
 function cpSetTarget(){const n=Number(cp$("cpTargetInput").value);if(!Number.isFinite(n)||n<1||n>100){alert("Digite uma meta entre 1% e 100%.");return;}cpTarget=n;localStorage.setItem(CP_TARGET_KEY,String(cpTarget));cpRender();}
 function cpInject(){
  const host=document.querySelector(".container");if(!host||cp$("cpDashboard"))return;
+ const timerInfo=cp$("timerInfo");if(timerInfo&&!cp$("cpActiveRunClock")){const active=document.createElement("div");active.id="cpActiveRunClock";active.className="cp-muted";active.style.cssText="text-align:center;margin-top:8px;font-weight:700";active.textContent="Tempo ativo no simulado: 00:00:00";timerInfo.insertAdjacentElement("afterend",active);}
  const section=document.createElement("section");section.id="cpDashboard";section.className="card";
  section.innerHTML=`
  <h2>📈 Acompanhamento de desempenho</h2>
@@ -4661,6 +4641,25 @@ function cpInject(){
    <input id="cpHistoryFile" type="file" accept=".json,.pdf,application/json,application/pdf" class="hidden">
   </div>
   <div id="cpHistoryList" class="cp-table-wrap"></div>
+  <p class="cp-small">PDFs de resultados de outras plataformas serão interpretados quando possível. Você poderá conferir e corrigir os dados antes de importar.</p>
+  <div id="cpPdfReview" class="cp-pdf-review hidden" role="dialog" aria-modal="true" aria-labelledby="cpPdfReviewTitle">
+   <div class="cp-pdf-review-card">
+    <h3 id="cpPdfReviewTitle">Conferir resultado do PDF</h3>
+    <p id="cpPdfReviewMessage" class="cp-muted"></p>
+    <div class="cp-pdf-fields">
+     <label>Data do simulado<input id="cpPdfDate" type="date"></label>
+     <label>Prova<select id="cpPdfMode"><option value="personalizado">Personalizado</option><option value="enem">ENEM</option><option value="ssa1">SSA1</option><option value="ssa2">SSA2</option><option value="ssa3">SSA3</option></select></label>
+     <label>Dia<select id="cpPdfDay"><option value="completo">Completo / não informado</option><option value="1">Dia 1</option><option value="2">Dia 2</option></select></label>
+     <label>Total de questões<input id="cpPdfTotal" type="number" min="1" max="500" placeholder="Ex.: 90"></label>
+     <label>Acertos (sem nulas)<input id="cpPdfHits" type="number" min="0" max="500" placeholder="Ex.: 40"></label>
+     <label>Questões anuladas<input id="cpPdfNulls" type="number" min="0" max="500" value="0"></label>
+     <label>Erros<input id="cpPdfErrors" type="number" min="0" max="500" placeholder="Calculado se vazio"></label>
+     <label>Aproveitamento (%)<input id="cpPdfPercent" type="number" min="0" max="100" step="0.1" placeholder="Opcional"></label>
+    </div>
+    <p class="cp-small">Confira os números. O histórico importado por PDF registra o resultado geral; não cria respostas individuais que não estejam disponíveis no documento.</p>
+    <div class="cp-actions"><button id="cpPdfSave" class="primary">Adicionar ao histórico</button><button id="cpPdfCancel">Cancelar</button></div>
+   </div>
+  </div>
  </div>
  <div class="cp-panel">
   <h3>⚖️ Comparar simulados</h3>
@@ -4682,31 +4681,51 @@ function cpInject(){
  cp$("cpImportHistory").addEventListener("click",()=>cp$("cpHistoryFile").click());
  cp$("cpHistoryFile").addEventListener("change",cpImportHistory);
  cp$("cpHistoryList").addEventListener("click",e=>{const btn=e.target.closest("[data-cp-delete]");if(btn)cpDeleteHistory(btn.dataset.cpDelete);});
+ const questionRoot=cp$("questoes");if(questionRoot)questionRoot.addEventListener("click",e=>{const btn=e.target.closest("[data-cp-chute-q]");if(!btn)return;const q=questoes.find(x=>String(x.numero)===String(btn.dataset.cpChuteQ));if(!q)return;q.chutada=!q.chutada;btn.textContent=q.chutada?"🎲 Chutada":"Marcar chute";btn.classList.toggle("is-marked",!!q.chutada);btn.setAttribute("aria-pressed",q.chutada?"true":"false");});
+ cp$("cpPdfSave").addEventListener("click",cpSavePdfResult);
+ cp$("cpPdfCancel").addEventListener("click",()=>cp$("cpPdfReview").classList.add("hidden"));
 }
 function cpAttachQuestionFields(){
  const root=cp$("questoes");if(!root)return;
  const table=root.querySelector("table");if(!table)return;
- const head=table.querySelector("thead tr");if(head&&!head.querySelector(".cp-topic-head")){const th=document.createElement("th");th.className="cp-topic-head";th.textContent="Assunto (opcional)";head.appendChild(th);}
+ const head=table.querySelector("thead tr");
+ if(head&&!head.querySelector(".cp-chute-head")){const th=document.createElement("th");th.className="cp-chute-head";th.textContent="Marcação";head.appendChild(th);}
+ if(head&&!head.querySelector(".cp-time-head")){const th=document.createElement("th");th.className="cp-time-head";th.textContent="Tempo";head.appendChild(th);}
+ if(head&&!head.querySelector(".cp-topic-head")){const th=document.createElement("th");th.className="cp-topic-head";th.textContent="Assunto (opcional)";head.appendChild(th);}
  const rows=table.querySelectorAll("tbody tr");
  rows.forEach(row=>{
   const answer=row.querySelector(".answer-input");if(!answer)return;
   const q=questoes.find(x=>String(x.numero)===String(answer.dataset.q));if(!q)return;
-  if(q.assunto===undefined)q.assunto="";if(q.tempoSegundos===undefined)q.tempoSegundos=0;
+  if(q.assunto===undefined)q.assunto="";if(q.tempoSegundos===undefined)q.tempoSegundos=0;if(q.chutada===undefined)q.chutada=false;
+  let chuteCell=row.querySelector(".cp-chute-cell");
+  if(!chuteCell){chuteCell=document.createElement("td");chuteCell.className="cp-chute-cell";row.appendChild(chuteCell);}
+  let chuteButton=chuteCell.querySelector("button");
+  if(!chuteButton){chuteButton=document.createElement("button");chuteButton.type="button";chuteButton.className="cp-chute-btn";chuteButton.dataset.cpChuteQ=q.numero;chuteCell.appendChild(chuteButton);}
+  chuteButton.textContent=q.chutada?"🎲 Chutada":"Marcar chute";
+  chuteButton.classList.toggle("is-marked",!!q.chutada);
+  chuteButton.setAttribute("aria-pressed",q.chutada?"true":"false");
+  let timeCell=row.querySelector(".cp-time-cell");if(!timeCell){timeCell=document.createElement("td");timeCell.className="cp-time-cell";row.appendChild(timeCell);}timeCell.textContent=cpClock(Number(q.tempoSegundos)||0);timeCell.title="Tempo acumulado com a questão em foco";
   let cell=row.querySelector(".cp-topic-cell");
   if(!cell){cell=document.createElement("td");cell.className="cp-topic-cell";row.appendChild(cell);}
   if(!cell.querySelector("input")){const input=document.createElement("input");input.className="cp-topic-input";input.type="text";input.maxLength=80;input.placeholder="Ex.: Função logarítmica";input.value=q.assunto||"";input.dataset.topicQ=q.numero;cell.appendChild(input);}
  });
 }
-function cpFlushQuestionTimer(num){const started=cpFocusStarts[num];if(!started)return;const q=questoes.find(x=>String(x.numero)===String(num));if(q)q.tempoSegundos=(Number(q.tempoSegundos)||0)+(Date.now()-started)/1000;delete cpFocusStarts[num];}
+function cpFlushQuestionTimer(num){const started=cpFocusStarts[num];if(!started)return;const q=questoes.find(x=>String(x.numero)===String(num));if(q){q.tempoSegundos=(Number(q.tempoSegundos)||0)+(Date.now()-started)/1000;const input=cp$("questoes")?.querySelector(`.answer-input[data-q="${num}"]`);const row=input?.closest("tr");if(row){const cell=row.querySelector(".cp-time-cell");if(cell)cell.textContent=cpClock(q.tempoSegundos);}}delete cpFocusStarts[num];}
 function cpFlushAll(){Object.keys(cpFocusStarts).forEach(cpFlushQuestionTimer);}
-function cpStartRun(){cpFlushAll();cpRunId=(crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);cpStartedAt=Date.now();}
+function cpTimerState(){try{return JSON.parse(localStorage.getItem(CP_TIMER_KEY)||"{}");}catch{return {};}}
+function cpSaveTimerState(extra={}){const old=cpTimerState();const data={...old,...extra,runId:cpRunId,runElapsedMs:cpRunElapsedMs,runStartedAt:cpRunPaused?null:cpStartedAt,runPaused:cpRunPaused,updatedAt:Date.now()};try{localStorage.setItem(CP_TIMER_KEY,JSON.stringify(data));}catch(e){console.warn("Não foi possível salvar o estado do cronômetro.",e);}}
+function cpRunElapsed(){return cpRunElapsedMs+(!cpRunPaused&&cpStartedAt?Date.now()-cpStartedAt:0);}
+function cpPauseRun(){if(!cpRunPaused&&cpStartedAt){cpRunElapsedMs+=Date.now()-cpStartedAt;cpStartedAt=null;cpRunPaused=true;cpSaveTimerState();}}
+function cpResumeRun(){if(cpRunPaused&&cpRunId){cpStartedAt=Date.now();cpRunPaused=false;cpSaveTimerState();}}
+function cpStartRun(){cpFlushAll();cpRunId=(crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);cpRunElapsedMs=0;cpStartedAt=Date.now();cpRunPaused=false;cpSaveTimerState();}
 function cpSaveCurrent(){
  if(!Array.isArray(questoes)||!questoes.length||!resultadoAtual)return;
  cpFlushAll();
- const record={id:cpRunId||(String(Date.now())+Math.random().toString(16).slice(2)),date:new Date().toISOString(),mode:modoAtual,day:diaAtual,result:{...resultadoAtual},durationSeconds:cpStartedAt?Math.round((Date.now()-cpStartedAt)/1000):null,questions:questoes.map(q=>({...q}))};
+ const record={id:cpRunId||(String(Date.now())+Math.random().toString(16).slice(2)),date:new Date().toISOString(),mode:modoAtual,day:diaAtual,result:{...resultadoAtual},durationSeconds:cpRunId?Math.round(cpRunElapsed()/1000):null,questions:questoes.map(q=>({...q}))};
+ let chuteSummary=cp$("cpCurrentChuteSummary");if(!chuteSummary&&cp$("resultadoModelo")){chuteSummary=document.createElement("p");chuteSummary.id="cpCurrentChuteSummary";chuteSummary.className="cp-muted";cp$("resultadoModelo").insertAdjacentElement("afterend",chuteSummary);}if(chuteSummary){const marked=questoes.filter(q=>q.chutada),right=marked.filter(q=>q.status==="acerto"||q.status==="nula").length;chuteSummary.textContent=`Questões chutadas: ${marked.length} · Acertos entre os chutes: ${right} · Erros entre os chutes: ${marked.length-right}`;}
  const index=cpHistory.findIndex(x=>x.id===record.id);
  if(index>=0)cpHistory[index]=record;else cpHistory.unshift(record);
- cpHistory=cpHistory.slice(0,100);cpRunId=record.id;cpPersist();cpRender();
+ cpHistory=cpHistory.slice(0,100);cpRunId=record.id;cpPauseRun();cpPersist();cpRender();
 }
 function cpModeName(mode){return ({personalizado:"Personalizado",enem:"ENEM",ssa1:"SSA 1",ssa2:"SSA 2",ssa3:"SSA 3"})[mode]||mode||"Simulado";}
 function cpRender(){
@@ -4735,7 +4754,7 @@ function cpRenderTopics(){
 }
 function cpRenderHistory(){
  const host=cp$("cpHistoryList");if(!host)return;if(!cpHistory.length){host.innerHTML='<div class="empty">Nenhum simulado registrado ainda.</div>';return;}
- host.innerHTML='<table><thead><tr><th>Data</th><th>Modelo</th><th>Acertos totais</th><th>Erros</th><th>Aproveitamento</th><th>Duração</th><th class="cp-no-print">Ação</th></tr></thead><tbody>'+cpHistory.map(r=>{const d=new Date(r.date);return `<tr><td>${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</td><td>${cpSafe(cpModeName(r.mode))} ${r.day&&r.day!=="completo"?"· Dia "+cpSafe(r.day):""}</td><td>${r.result.acertosTotais??(r.result.acertos+r.result.nulas)}/${r.result.total}</td><td>${r.result.erros}</td><td><strong>${cpPercent(r.result).toFixed(1)}%</strong></td><td>${r.durationSeconds==null?"—":cpDuration(r.durationSeconds)}</td><td class="cp-no-print"><button type="button" class="cp-danger" data-cp-delete="${cpSafe(r.id)}" style="padding:7px 10px;font-size:12px">Apagar</button></td></tr>`;}).join("")+'</tbody></table><p class="cp-small">O histórico mantém os 100 simulados mais recentes. Você pode apagar cada registro individualmente.</p>';
+ host.innerHTML='<table><thead><tr><th>Data</th><th>Modelo</th><th>Acertos totais</th><th>Erros</th><th>Chutadas</th><th>Acertos nos chutes</th><th>Aproveitamento</th><th>Duração</th><th class="cp-no-print">Ação</th></tr></thead><tbody>'+cpHistory.map(r=>{const d=new Date(r.date);return `<tr><td>${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</td><td>${cpSafe(cpModeName(r.mode))} ${r.day&&r.day!=="completo"?"· Dia "+cpSafe(r.day):""}</td><td>${r.result.acertosTotais??(r.result.acertos+r.result.nulas)}/${r.result.total}</td><td>${r.result.erros??"—"}</td><td>${r.result.chutadas??"—"}</td><td>${r.result.chutesAcertos??"—"}</td><td><strong>${cpPercent(r.result).toFixed(1)}%</strong></td><td>${r.durationSeconds==null?"—":cpDuration(r.durationSeconds)}</td><td class="cp-no-print"><button type="button" class="cp-danger" data-cp-delete="${cpSafe(r.id)}" style="padding:7px 10px;font-size:12px">Apagar</button></td></tr>`;}).join("")+'</tbody></table><p class="cp-small">O histórico mantém os 100 simulados mais recentes. Você pode apagar cada registro individualmente.</p>';
 }
 function cpDeleteHistory(id){
  const record=cpHistory.find(r=>String(r.id)===String(id));if(!record)return;
@@ -4772,15 +4791,52 @@ function cpLoadPdfJs(){
  if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
  return new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";script.onload=()=>{if(!window.pdfjsLib){reject(new Error("Biblioteca PDF indisponível"));return;}window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";resolve(window.pdfjsLib);};script.onerror=()=>reject(new Error("Não foi possível carregar o leitor de PDF. Verifique sua conexão com a internet."));document.head.appendChild(script);});
 }
-async function cpReadHistoryPdf(file){
- const pdfjs=await cpLoadPdfJs();const bytes=new Uint8Array(await file.arrayBuffer());const pdf=await pdfjs.getDocument({data:bytes}).promise;let text="";
- for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){const page=await pdf.getPage(pageNo);const content=await page.getTextContent();text+=content.items.map(item=>item.str||"").join("");}
- const start=text.indexOf("CPJSONBEGIN"),end=text.indexOf("CPJSONEND",start+11);if(start<0||end<0)throw new Error("Este PDF não contém um backup de histórico do Corretor+. Importe um PDF exportado pelo próprio sistema.");
+async function cpExtractPdfText(file){
+ const pdfjs=await cpLoadPdfJs();const bytes=new Uint8Array(await file.arrayBuffer());const pdf=await pdfjs.getDocument({data:bytes}).promise;let pages=[];
+ for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){const page=await pdf.getPage(pageNo);const content=await page.getTextContent();pages.push(content.items.map(item=>item.str||"").join(" "));}
+ return pages.join("\n");
+}
+function cpReadEmbeddedHistory(text){
+ const start=text.indexOf("CPJSONBEGIN"),end=text.indexOf("CPJSONEND",start+11);if(start<0||end<0)return null;
  const encoded=text.slice(start+11,end).replace(/\s+/g,"");const binary=atob(encoded);const bytesOut=Uint8Array.from(binary,c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(bytesOut));
+}
+function cpParsePdfSummary(text){
+ const clean=text.replace(/\s+/g," ");const find=(patterns)=>{for(const re of patterns){const m=clean.match(re);if(m)return m[1];}return "";};
+ const dateRaw=find([/(\d{2})[\/.\-](\d{2})[\/.\-](\d{4})/]);
+ let date="";if(dateRaw){const m=clean.match(/(\d{2})[\/.\-](\d{2})[\/.\-](\d{4})/);if(m)date=`${m[3]}-${m[2]}-${m[1]}`;}
+ const modeMatch=clean.match(/\b(ENEM|SSA\s*[123])\b/i);let mode="personalizado";if(modeMatch){const v=modeMatch[1].toLowerCase().replace(/\s+/g,"");mode=v==="enem"?"enem":v.replace("ssa","ssa");}
+ const totalRaw=find([/(?:total(?:\s+de)?\s+quest(?:ões|oes)|quest(?:ões|oes)\s+totais)\s*[:=\-]?\s*(\d{1,3})/i,/(\d{1,3})\s+quest(?:ões|oes)\b/i]);
+ const hitsRaw=find([/(?:acertos?|quest(?:ões|oes)\s+certas?)\s*[:=\-]?\s*(\d{1,3})/i,/(\d{1,3})\s+acertos?\b/i]);
+ const errorsRaw=find([/(?:erros?|quest(?:ões|oes)\s+erradas?)\s*[:=\-]?\s*(\d{1,3})/i]);
+ const nullRaw=find([/(?:anuladas?|nulas?)\s*[:=\-]?\s*(\d{1,3})/i]);
+ const percentRaw=find([/(?:aproveitamento|percentual|porcentagem|nota percentual)\s*[:=\-]?\s*(\d{1,3}(?:[,.]\d+)?)\s*%/i,/(\d{1,3}(?:[,.]\d+)?)\s*%/]);
+ return {date,mode,total:totalRaw?Number(totalRaw):"",hits:hitsRaw?Number(hitsRaw):"",errors:errorsRaw?Number(errorsRaw):"",nulls:nullRaw?Number(nullRaw):0,percent:percentRaw?Number(percentRaw.replace(",",".")):"",text:clean.slice(0,1400)};
+}
+function cpOpenPdfReview(file,text){
+ const parsed=cpParsePdfSummary(text);const today=new Date();const isoToday=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
+ cp$("cpPdfDate").value=parsed.date||isoToday;cp$("cpPdfMode").value=parsed.mode;cp$("cpPdfDay").value="completo";
+ cp$("cpPdfTotal").value=parsed.total;cp$("cpPdfHits").value=parsed.hits;cp$("cpPdfNulls").value=parsed.nulls;cp$("cpPdfErrors").value=parsed.errors;cp$("cpPdfPercent").value=parsed.percent;
+ cp$("cpPdfReviewMessage").textContent=`Arquivo: ${file.name}. Confira os campos identificados automaticamente. Campos não reconhecidos devem ser preenchidos manualmente.`;
+ cp$("cpPdfReview").classList.remove("hidden");
+}
+function cpSavePdfResult(){
+ const dateValue=cp$("cpPdfDate").value,totalText=cp$("cpPdfTotal").value,hitsText=cp$("cpPdfHits").value,total=Number(totalText),hits=Number(hitsText),nulls=Number(cp$("cpPdfNulls").value||0),errorsField=cp$("cpPdfErrors").value,percentField=cp$("cpPdfPercent").value;
+ if(!dateValue||totalText.trim()===""||hitsText.trim()===""||!Number.isInteger(total)||total<1||!Number.isInteger(hits)||hits<0||!Number.isInteger(nulls)||nulls<0||hits+nulls>total){alert("Confira a data, o total, os acertos e as anuladas. Os valores precisam ser válidos e os acertos + anuladas não podem superar o total.");return;}
+ const errors=errorsField===""?total-hits-nulls:Number(errorsField);if(!Number.isInteger(errors)||errors<0||hits+nulls+errors>total){alert("O número de erros é inválido ou a soma ultrapassa o total de questões.");return;}
+ const date=new Date(`${dateValue}T12:00:00`).toISOString();const result={acertos:hits,erros:errors,nulas:nulls,acertosTotais:hits+nulls,total};
+ if(percentField!==""){const pct=Number(percentField);if(!Number.isFinite(pct)||pct<0||pct>100){alert("O aproveitamento deve estar entre 0% e 100%.");return;}result.percentualInformado=pct;}
+ const mode=cp$("cpPdfMode").value,day=cp$("cpPdfDay").value;
+ const duplicate=cpHistory.find(r=>String(r.date||"").slice(0,10)===dateValue&&r.mode===mode&&String(r.day||"completo")===day&&Number(r.result?.total)===total&&Number(r.result?.acertos)===hits&&Number(r.result?.nulas||0)===nulls);
+ if(duplicate&&!confirm("Já existe no histórico um resultado com a mesma data, prova e quantidade de acertos. Deseja importar mesmo assim?"))return;
+ const record={id:"pdf-"+(crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(16).slice(2)),date,mode,day,result,durationSeconds:null,questions:[],source:"pdf-import"};
+ cpHistory.unshift(record);cpHistory=cpHistory.slice(0,100);cpPersist();cpRender();cp$("cpPdfReview").classList.add("hidden");alert("Resultado importado para o histórico. Como veio de um PDF externo, as respostas individuais e os assuntos não foram inventados.");
+}
+async function cpReadHistoryPdf(file){
+ const text=await cpExtractPdfText(file);const embedded=cpReadEmbeddedHistory(text);if(embedded)return embedded;cpOpenPdfReview(file,text);return null;
 }
 function cpMergeHistoryData(data){
  if(!data||!Array.isArray(data.history))throw new Error("Formato de histórico inválido.");
- const valid=data.history.filter(r=>r&&r.id&&r.result&&Array.isArray(r.questions)&&r.date&&Number.isFinite(Number(r.result.total)));
+ const valid=data.history.filter(r=>r&&r.id&&r.result&&r.date&&Number.isFinite(Number(r.result.total)));
  if(!valid.length&&data.history.length)throw new Error("Nenhum registro válido foi encontrado no arquivo.");
  const map=new Map(cpHistory.map(r=>[String(r.id),r]));valid.forEach(r=>map.set(String(r.id),r));
  cpHistory=[...map.values()].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,100);
@@ -4791,18 +4847,30 @@ async function cpImportHistory(e){
  const file=e.target.files&&e.target.files[0];if(!file)return;
  try{
   let data;
-  if(file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf")){data=await cpReadHistoryPdf(file);}
+  if(file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf")){data=await cpReadHistoryPdf(file);if(!data)return;}
   else{const raw=await file.text();data=JSON.parse(raw);}
   const count=cpMergeHistoryData(data);alert(`Importação concluída! ${count} registro(s) do arquivo foram adicionados ou atualizados. Os registros existentes foram mantidos.`);
  }catch(error){alert(error&&error.message?error.message:"Não foi possível importar o histórico. Verifique o arquivo.");}
  finally{e.target.value="";}
+}
+function cpRestoreRunState(){
+ const saved=cpTimerState();if(!saved||!saved.runId)return;
+ cpRunId=saved.runId;cpRunElapsedMs=Math.max(0,Number(saved.runElapsedMs)||0);cpRunPaused=!!saved.runPaused;
+ if(!cpRunPaused){cpStartedAt=Date.now();}
 }
 function cpInit(){
  cpLoad();cpInject();
  const root=cp$("questoes");if(root){cpObserver=new MutationObserver(cpAttachQuestionFields);cpObserver.observe(root,{childList:true,subtree:true});root.addEventListener("focusin",e=>{const input=e.target.closest(".answer-input");if(input&&!cpFocusStarts[input.dataset.q])cpFocusStarts[input.dataset.q]=Date.now();});root.addEventListener("focusout",e=>{const input=e.target.closest(".answer-input");if(input)cpFlushQuestionTimer(input.dataset.q);});root.addEventListener("input",e=>{const input=e.target.closest(".cp-topic-input");if(input){const q=questoes.find(x=>String(x.numero)===String(input.dataset.topicQ));if(q)q.assunto=input.value.trimStart();}});cpAttachQuestionFields();}
  const generate=cp$("gerar");if(generate)generate.addEventListener("click",()=>{cpStartRun();setTimeout(()=>{if(Array.isArray(questoes))questoes.forEach(q=>{q.assunto=q.assunto||"";q.tempoSegundos=Number(q.tempoSegundos)||0;});cpAttachQuestionFields();},0);},true);
  const correct=cp$("corrigir");if(correct)correct.addEventListener("click",()=>{cpFlushAll();setTimeout(cpSaveCurrent,0);},true);
- const clear=cp$("limpar");if(clear)clear.addEventListener("click",()=>{cpFlushAll();cpRunId=null;cpStartedAt=null;},true);
+ const clear=cp$("limpar");if(clear)clear.addEventListener("click",()=>{cpFlushAll();cpRunId=null;cpStartedAt=null;cpRunElapsedMs=0;cpRunPaused=true;cpSaveTimerState({runId:null});},true);
+ const pauseBtn=cp$("pausarTimer"),startBtn=cp$("iniciarTimer"),resetBtn=cp$("zerarTimer");if(pauseBtn)pauseBtn.addEventListener("click",cpPauseRun,true);if(startBtn)startBtn.addEventListener("click",()=>{if(cpRunId)cpResumeRun();},true);if(resetBtn)resetBtn.addEventListener("click",cpPauseRun,true);
+ let cpWasRunningBeforeHidden=false;
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){cpFlushAll();cpWasRunningBeforeHidden=!cpRunPaused;if(cpWasRunningBeforeHidden)cpPauseRun();else cpSaveTimerState();}else{if(cpWasRunningBeforeHidden&&cpRunId)cpResumeRun();cpWasRunningBeforeHidden=false;const active=document.activeElement?.closest?.(".answer-input");if(active&&!cpFocusStarts[active.dataset.q])cpFocusStarts[active.dataset.q]=Date.now();}});
+ window.addEventListener("pagehide",()=>{cpFlushAll();cpPauseRun();cpSaveTimerState();});
+ cpRestoreRunState();
+ const updateActiveClock=()=>{const el=cp$("cpActiveRunClock");if(el)el.textContent="Tempo ativo no simulado: "+cpClock(cpRunElapsed()/1000);};
+ updateActiveClock();setInterval(updateActiveClock,1000);
  cpRender();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",cpInit);else cpInit();
